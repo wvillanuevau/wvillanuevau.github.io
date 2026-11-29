@@ -1,0 +1,39 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Actualizando…</title>
+<style>body{font:16px system-ui,sans-serif;text-align:center;padding:60px 20px;background:#0d1117;color:#e6edf3}</style></head>
+<body><p>Actualizando el sistema a su nueva dirección…</p>
+<script>
+// Migración wvillanuevau.github.io → misfinanzas-latam.github.io (nov-2026)
+// Lleva consigo los datos pequeños del teléfono (vínculo del dispositivo,
+// marcaciones pendientes de enviar, identificador del monitor) para que el
+// empleado no tenga que volver a vincularse ni pierda marcaciones.
+(function(){
+  var NUEVO = 'https://misfinanzas-latam.github.io';
+  var datos = {}, total = 0;
+  try {
+    var claves = [];
+    for (var i = 0; i < localStorage.length; i++) claves.push(localStorage.key(i));
+    var prioridad = function(k){ return /^pa_device_id$|^pa_deviceId_|^pa_marc_pendientes$/.test(k) ? 0 : (/^pa_|^uso_disp_id$|^pp3_pend_/.test(k) ? 1 : 9); };
+    claves.sort(function(a,b){ return prioridad(a) - prioridad(b); });
+    claves.forEach(function(k){
+      if (prioridad(k) > 1) return;
+      var v = localStorage.getItem(k) || '';
+      if (total + v.length > 60000) return;          // límite seguro para la dirección
+      datos[k] = v; total += v.length;
+    });
+  } catch(e) {}
+  var hash = '';
+  try { hash = '#mig=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(datos))))); } catch(e) {}
+  var destino = NUEVO + location.pathname + location.search + hash;
+  // Quitar el service worker y la caché viejos de esta dirección
+  var irse = function(){ location.replace(destino); };
+  try {
+    var p = [];
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+      p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+    if (window.caches && caches.keys)
+      p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }));
+    Promise.all(p).then(irse, irse);
+    setTimeout(irse, 2500);
+  } catch(e) { irse(); }
+})();
+</script></body></html>
